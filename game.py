@@ -790,6 +790,18 @@ class Game:
             message = self.dialog_message if hasattr(self, 'dialog_message') else "Escolha uma opção:"
             item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
         
+        elif self.game_state.is_selling():
+            # Estilo para diálogo de venda (similar ao de compra)
+            dialog_width = min(650, self.WIDTH - 100)
+            dialog_height = 200
+            bg_color = (120, 50, 70)  # Vermelho escuro
+            border_color = (180, 80, 100)  # Vermelho médio
+            text_color = (255, 255, 255)  # Branco
+            
+            # Usa a mensagem armazenada
+            message = self.dialog_message if hasattr(self, 'dialog_message') else "O que deseja vender?"
+            item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
+        
         else:  # Diálogo normal
             # Estilo para diálogo normal (menor e simples)
             dialog_width = min(550, self.WIDTH - 100)
@@ -858,17 +870,17 @@ class Game:
             lines.append(' '.join(current_line))
         
         # Limita o número de linhas com base no tipo de diálogo
-        max_lines = 7 if self.game_state.is_shopping() else (6 if self.game_state.is_interactive_dialog() else 5)
-        lines = lines[:max_lines]
+        max_header_lines = 2 if self.game_state.is_shopping() or self.game_state.is_selling() else 5
+        header_lines = lines[:max_header_lines]
         
-        # Desenha as linhas de texto
-        for i, line in enumerate(lines):
+        # Desenha as linhas de texto do cabeçalho
+        for i, line in enumerate(header_lines):
             text = font.render(line, True, text_color)
             self.screen.blit(text, (text_x, dialog_y + 20 + i * 25))
         
         # Renderiza as opções com indicador de seleção para diálogos interativos ou compra/venda
         if self.game_state.is_interactive_dialog() and hasattr(self, 'dialog_options') and self.dialog_options:
-            options_y = dialog_y + dialog_height - 80
+            options_y = dialog_y + 70  # Posição vertical para começar a listar opções
             
             # Certifica-se de que selected_option existe e está dentro dos limites
             if not hasattr(self, 'selected_option'):
@@ -876,6 +888,7 @@ class Game:
             self.selected_option = min(max(0, self.selected_option), len(self.dialog_options) - 1)
             
             for i, option in enumerate(self.dialog_options):
+                # Mostra apenas o texto da opção, sem formatação adicional
                 option_text = f"{i+1}. {option}"
                 
                 # Destaca a opção selecionada
@@ -896,43 +909,58 @@ class Game:
         
         # Opções de compra
         elif self.game_state.is_shopping() and hasattr(self, 'current_shop_items') and self.current_shop_items:
+            options_y = dialog_y + 70  # Posição vertical para começar a listar itens
+            
             # Obtém a opção selecionada para compra
             if not hasattr(self, 'selected_option'):
                 self.selected_option = 0
             self.selected_option = min(max(0, self.selected_option), len(self.current_shop_items) - 1)
             
-            for i, item_info in enumerate(self.current_shop_items):
+            for i, item in enumerate(self.current_shop_items):
+                # Formata o texto do item de forma limpa
+                item_text = f"{i+1}. {item['name']} - {item['price']} moedas"
+                
                 if i == self.selected_option:
                     # Triângulo indicador
                     pygame.draw.polygon(self.screen, (255, 255, 0), [
-                        (text_x - 15, dialog_y + 70 + i * 25 + 12),
-                        (text_x - 5, dialog_y + 70 + i * 25 + 6),
-                        (text_x - 5, dialog_y + 70 + i * 25 + 18)
+                        (text_x - 15, options_y + i * 25 + 12),
+                        (text_x - 5, options_y + i * 25 + 6),
+                        (text_x - 5, options_y + i * 25 + 18)
                     ])
-                    text = font.render(f"{i+1}. {item_info}", True, (255, 255, 0))
+                    text = font.render(item_text, True, (255, 255, 0))
                 else:
-                    text = font.render(f"{i+1}. {item_info}", True, text_color)
-                self.screen.blit(text, (text_x, dialog_y + 70 + i * 25))
+                    text = font.render(item_text, True, text_color)
+                self.screen.blit(text, (text_x, options_y + i * 25))
         
         # Opções de venda
         elif self.game_state.is_selling() and hasattr(self, 'sellable_items') and self.sellable_items:
+            options_y = dialog_y + 70  # Posição vertical para começar a listar itens
+            
             # Obtém a opção selecionada para venda
             if not hasattr(self, 'selected_option'):
                 self.selected_option = 0
-            self.selected_option = min(max(0, self.selected_option), len(self.sellable_items) - 1)
             
-            for i, item_info in enumerate(self.sellable_items):
-                if i == self.selected_option:
-                    # Triângulo indicador
-                    pygame.draw.polygon(self.screen, (255, 255, 0), [
-                        (text_x - 15, dialog_y + 70 + i * 25 + 12),
-                        (text_x - 5, dialog_y + 70 + i * 25 + 6),
-                        (text_x - 5, dialog_y + 70 + i * 25 + 18)
-                    ])
-                    text = font.render(f"{i+1}. {item_info}", True, (255, 255, 0))
-                else:
-                    text = font.render(f"{i+1}. {item_info}", True, text_color)
-                self.screen.blit(text, (text_x, dialog_y + 70 + i * 25))
+            # Filtra itens válidos (não None)
+            valid_items = [item for item in self.sellable_items if item is not None]
+            
+            if valid_items:
+                self.selected_option = min(max(0, self.selected_option), len(valid_items) - 1)
+                
+                for i, item in enumerate(valid_items):
+                    # Formata o texto do item de forma limpa
+                    item_text = f"{i+1}. {item['name']} (x{item['count']}) - {item['price']} moedas cada"
+                    
+                    if i == self.selected_option:
+                        # Triângulo indicador
+                        pygame.draw.polygon(self.screen, (255, 255, 0), [
+                            (text_x - 15, options_y + i * 25 + 12),
+                            (text_x - 5, options_y + i * 25 + 6),
+                            (text_x - 5, options_y + i * 25 + 18)
+                        ])
+                        text = font.render(item_text, True, (255, 255, 0))
+                    else:
+                        text = font.render(item_text, True, text_color)
+                    self.screen.blit(text, (text_x, options_y + i * 25))
         
         # Adiciona uma instrução no final do diálogo para informar como interagir
         if self.game_state.is_dialog():
@@ -1095,13 +1123,11 @@ class Game:
         # Reseta a opção selecionada
         self.selected_option = 0
         
-        # Monta a mensagem da loja
+        # Monta a mensagem da loja de forma mais limpa
         coins_message = f"Itens à venda (você tem {self.player.coins} moedas):"
-        items_message = "\n".join([f"{i+1}. {item_info}" for i, item_info in enumerate(current_shop_items_info)])
-        full_message = f"{shop_dialog}\n{coins_message}\n{items_message}\nPressione o número do item para comprar ou ESC para sair."
         
         # Mostra o diálogo da loja
-        self.dialog_message = full_message
+        self.dialog_message = f"{shop_dialog}\n{coins_message}"
         self.game_state.change_state(GameState.SHOPPING)
     
     def buy_item(self, item_index):
@@ -1156,17 +1182,14 @@ class Game:
         ]
         
         # Mostra diálogo interativo com opções
-        self.show_dialog(f"{shop_dialog}\n\nO que você deseja fazer?", npc_id, interactive=True, options=options)
+        self.show_dialog(shop_dialog, npc_id, interactive=True, options=options)
         
         # Guarda informações para uso posterior
         self.current_shop_npc = npc_id
         self.current_shop_items = items_for_sale
         self.current_shop_details = details
         
-        # Define o estado do jogo para diálogo interativo
-        self.game_state.change_state(GameState.INTERACTIVE_DIALOG)
-        
-        # Define uma função de callback para processar a escolha do jogador
+        # Define o callback para processar a escolha do jogador
         self.dialog_callback = self.process_shop_buyer_choice
     
     def process_shop_buyer_choice(self, choice_index):
@@ -1253,13 +1276,11 @@ class Game:
         # Reseta a opção selecionada
         self.selected_option = 0
         
-        # Monta a mensagem de venda
+        # Monta a mensagem de venda de forma mais limpa
         coins_message = f"Itens para vender (você tem {self.player.coins} moedas):"
-        items_message = "\n".join([f"{i+1}. {item_info}" for i, item_info in enumerate(sellable_items_info)])
-        full_message = f"{buyer_dialog}\n{coins_message}\n{items_message}\nPressione o número do item para vender ou ESC para sair."
         
         # Mostra o diálogo de venda
-        self.dialog_message = full_message
+        self.dialog_message = f"{buyer_dialog}\n{coins_message}"
         self.game_state.change_state(GameState.SELLING)
     
     def sell_item(self, item_index):
