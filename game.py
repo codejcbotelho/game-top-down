@@ -11,6 +11,7 @@ from game_state import GameState
 from title_screen import TitleScreen
 from character_select import CharacterSelect
 from pause_screen import PauseScreen
+from help_screen import HelpScreen
 
 class Game:
     def __init__(self):
@@ -46,6 +47,7 @@ class Game:
         self.title_screen = TitleScreen(self.WIDTH, self.HEIGHT)
         self.character_select = CharacterSelect(self.WIDTH, self.HEIGHT)
         self.pause_screen = PauseScreen(self.WIDTH, self.HEIGHT)
+        self.help_screen = HelpScreen(self.WIDTH, self.HEIGHT)
         
         # Carrega objetos do jogo
         self.all_sprites = pygame.sprite.Group()
@@ -173,6 +175,8 @@ class Game:
                 action = self.title_screen.handle_event(event)
                 if action == "start_game":
                     self.game_state.change_state(GameState.CHARACTER_SELECT)
+                elif action == "help":
+                    self.game_state.change_state(GameState.HELP_SCREEN)
                 elif action == "quit":
                     self.running = False
                     return
@@ -311,6 +315,11 @@ class Game:
                         if hasattr(self, 'sellable_items') and hasattr(self, 'selected_option'):
                             if self.selected_option < len(self.sellable_items):
                                 self.sell_item(self.selected_option)
+            
+            elif self.game_state.is_help_screen():
+                action = self.help_screen.handle_event(event)
+                if action == "back_to_menu":
+                    self.game_state.change_state(GameState.TITLE_SCREEN)
             
             # Eventos de teclado
             elif event.type == pygame.KEYDOWN:
@@ -451,6 +460,7 @@ class Game:
             self.title_screen = TitleScreen(self.WIDTH, self.HEIGHT)
             self.character_select = CharacterSelect(self.WIDTH, self.HEIGHT)
             self.pause_screen = PauseScreen(self.WIDTH, self.HEIGHT)
+            self.help_screen = HelpScreen(self.WIDTH, self.HEIGHT)
             
             print(f"Tela redimensionada para {self.WIDTH}x{self.HEIGHT}")
         else:
@@ -556,6 +566,9 @@ class Game:
         # Renderiza com base no estado atual do jogo
         if self.game_state.is_title_screen():
             self.title_screen.draw(self.screen)
+        
+        elif self.game_state.is_help_screen():
+            self.help_screen.draw(self.screen)
         
         elif self.game_state.is_character_select():
             self.character_select.draw(self.screen)
