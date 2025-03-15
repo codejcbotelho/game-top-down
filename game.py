@@ -4,6 +4,7 @@
 import pygame
 import sys
 import os
+import math
 from player import Player
 from map import Map
 from game_state import GameState
@@ -253,8 +254,7 @@ class Game:
                 # ESC ou tecla I fecha o inventário
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE or event.key == pygame.K_i:
-                        self.close_dialog()
-                        print("Fechando inventário...")
+                        self.close_inventory()
             
             elif self.game_state.is_shopping():
                 # Processo de compra
@@ -492,6 +492,12 @@ class Game:
         # Reseta a opção selecionada
         self.selected_option = 0
         
+        # Reseta o estado da animação
+        if hasattr(self, 'dialog_animation_start'):
+            delattr(self, 'dialog_animation_start')
+        if hasattr(self, 'dialog_opening'):
+            delattr(self, 'dialog_opening')
+        
         # Define o estado do jogo de acordo com o tipo de diálogo
         if interactive:
             self.game_state.change_state(GameState.INTERACTIVE_DIALOG)
@@ -500,6 +506,20 @@ class Game:
     
     def close_dialog(self):
         """Fecha o diálogo atual e retorna ao estado anterior"""
+        # Se já está fechando, não faz nada
+        if hasattr(self, 'dialog_opening') and not self.dialog_opening:
+            return
+            
+        # Inicia a animação de fechamento
+        self.dialog_animation_start = pygame.time.get_ticks()
+        self.dialog_opening = False
+        
+        # O resto da limpeza será feito quando a animação terminar no render_dialog
+        if not hasattr(self, 'previous_game_state'):
+            self.previous_game_state = GameState.PLAYING
+    
+    def _cleanup_dialog(self):
+        """Limpa o estado do diálogo após a animação de fechamento"""
         print(f"Fechando diálogo...")
         
         # Limpa as informações do diálogo
@@ -512,6 +532,12 @@ class Game:
         
         # Reseta a opção selecionada
         self.selected_option = 0
+        
+        # Limpa as variáveis de animação
+        if hasattr(self, 'dialog_animation_start'):
+            delattr(self, 'dialog_animation_start')
+        if hasattr(self, 'dialog_opening'):
+            delattr(self, 'dialog_opening')
         
         # Volta ao estado anterior
         if hasattr(self, 'previous_game_state') and self.previous_game_state is not None:
@@ -614,11 +640,10 @@ class Game:
         small_font = pygame.font.SysFont(None, 20)
         
         # Cores para a interface do inventário
-        bg_color = (40, 40, 60)  # Azul escuro
-        border_color = (80, 80, 120)  # Azul médio
-        title_color = (220, 220, 255)  # Azul claro
-        text_color = (255, 255, 255)  # Branco
-        highlight_color = (255, 215, 0)  # Dourado
+        bg_color = (20, 20, 20)  # Quase preto
+        text_color = (220, 220, 220)  # Quase branco
+        title_color = (255, 255, 0)  # Amarelo para título
+        description_color = (150, 150, 150)  # Cinza claro para descrições
         
         # Calcula o tamanho da janela (quase tela cheia, mas com margens)
         margin = 50
@@ -627,357 +652,313 @@ class Game:
         window_x = margin
         window_y = margin
         
-        # Desenha o fundo da janela
-        pygame.draw.rect(self.screen, bg_color, 
-                         (window_x, window_y, window_width, window_height), 0)
-        pygame.draw.rect(self.screen, border_color, 
-                         (window_x, window_y, window_width, window_height), 4)
+        # Inicializa o tempo de animação se não existir
+        if not hasattr(self, 'inventory_animation_start'):
+            self.inventory_animation_start = pygame.time.get_ticks()
+            self.inventory_opening = True
         
-        # Cria um gradiente suave para o fundo interior
-        inner_bg = pygame.Surface((window_width - 8, window_height - 8))
-        inner_bg.fill((50, 50, 70))
-        for i in range(100):
-            alpha = 50 + i
-            line = pygame.Surface((window_width - 8, 2))
-            line.fill((60, 60, 80))
-            line.set_alpha(alpha)
-            inner_bg.blit(line, (0, i * 2))
-        self.screen.blit(inner_bg, (window_x + 4, window_y + 4))
+        # Calcula o progresso da animação (0 a 1)
+        current_time = pygame.time.get_ticks()
+        animation_duration = 300  # Duração da animação em milissegundos
+        progress = min(1.0, (current_time - self.inventory_animation_start) / animation_duration)
         
-        # Desenha o título "INVENTÁRIO"
-        title_text = title_font.render("INVENTÁRIO", True, title_color)
-        title_rect = title_text.get_rect(midtop=(window_x + window_width // 2, window_y + 15))
+        # Aplica a escala baseada no progresso da animação
+        if self.inventory_opening:
+            scale = 0.5 + (0.5 * progress)  # Começa em 0.5 e vai até 1.0
+        else:
+            scale = 1.0 - (0.5 * progress)  # Começa em 1.0 e vai até 0.5
         
-        # Adiciona um fundo para o título
-        title_bg = pygame.Surface((title_text.get_width() + 40, title_text.get_height() + 10))
-        title_bg.fill(bg_color)
-        title_bg.set_alpha(200)
-        self.screen.blit(title_bg, (title_rect.x - 20, title_rect.y - 5))
+        # Calcula as dimensões e posição do inventário com a escala
+        scaled_width = int(window_width * scale)
+        scaled_height = int(window_height * scale)
+        scaled_x = (self.WIDTH - scaled_width) // 2
+        scaled_y = (self.HEIGHT - scaled_height) // 2
         
-        # Desenha a borda do título
-        pygame.draw.rect(self.screen, border_color, 
-                         (title_rect.x - 20, title_rect.y - 5, 
-                          title_text.get_width() + 40, title_text.get_height() + 10), 2)
+        # Cria o fundo do inventário com transparência
+        inventory_surface = pygame.Surface((scaled_width, scaled_height), pygame.SRCALPHA)
+        pygame.draw.rect(inventory_surface, (*bg_color, 230), (0, 0, scaled_width, scaled_height), 0, 15)
+        self.screen.blit(inventory_surface, (scaled_x, scaled_y))
         
-        # Desenha o texto do título
-        self.screen.blit(title_text, title_rect)
-        
-        # Mostra o total de moedas
-        coins_text = font.render(f"Moedas: {self.player.coins}", True, highlight_color)
-        coins_rect = coins_text.get_rect(topright=(window_x + window_width - 20, window_y + 20))
-        self.screen.blit(coins_text, coins_rect)
-        
-        # Verifica se o inventário está vazio
-        if not hasattr(self.player, 'inventory') or not self.player.inventory:
-            empty_text = font.render("Seu inventário está vazio.", True, text_color)
-            empty_rect = empty_text.get_rect(center=(window_x + window_width // 2, window_y + window_height // 2))
-            self.screen.blit(empty_text, empty_rect)
-            
-            # Instruções para fechar
-            close_text = small_font.render("Pressione ESC ou I para fechar o inventário", True, (180, 180, 180))
-            close_rect = close_text.get_rect(midbottom=(window_x + window_width // 2, window_y + window_height - 15))
-            self.screen.blit(close_text, close_rect)
+        # Se a animação de fechamento terminou, limpa o inventário
+        if not self.inventory_opening and progress >= 1.0:
+            self._cleanup_inventory()
             return
         
-        # Calcula itens únicos e suas quantidades
-        item_counts = {}
-        for item_id in self.player.inventory:
-            item_counts[item_id] = item_counts.get(item_id, 0) + 1
-        
-        # Define a área de listagem de itens
-        list_x = window_x + 30
-        list_y = window_y + 70
-        list_width = window_width - 60
-        list_height = window_height - 100
-        
-        # Desenha uma borda para a área da lista
-        pygame.draw.rect(self.screen, border_color, 
-                         (list_x - 5, list_y - 5, list_width + 10, list_height + 10), 2)
-        
-        # Define o tamanho de cada item na lista
-        item_height = 60
-        item_spacing = 10
-        max_visible_items = (list_height) // (item_height + item_spacing)
-        
-        # Prepara para renderizar os itens
-        current_y = list_y
-        item_index = 0
-        
-        # Renderiza cada item no inventário
-        for item_id, count in item_counts.items():
-            if item_index >= max_visible_items:
-                break
-                
-            item_num_id = item_id.replace("item_", "")
+        # Só renderiza o conteúdo se a animação de abertura estiver completa
+        if progress >= 1.0 and self.inventory_opening:
+            # Desenha o título "INVENTÁRIO"
+            title_text = title_font.render("INVENTÁRIO", True, title_color)
+            title_rect = title_text.get_rect(midtop=(scaled_x + scaled_width // 2, scaled_y + 15))
+            self.screen.blit(title_text, title_rect)
             
-            if item_num_id in self.map.item_config.get("tile_types", {}):
-                item_config = self.map.item_config["tile_types"][item_num_id]
-                item_name = item_config.get("name", "Item desconhecido")
-                item_description = item_config.get("description", "Sem descrição disponível")
+            # Mostra o total de moedas
+            coins_text = font.render(f"Moedas: {self.player.coins}", True, (255, 215, 0))  # Dourado para moedas
+            coins_rect = coins_text.get_rect(topright=(scaled_x + scaled_width - 20, scaled_y + 20))
+            self.screen.blit(coins_text, coins_rect)
+            
+            # Verifica se o inventário está vazio
+            if not hasattr(self.player, 'inventory') or not self.player.inventory:
+                empty_text = font.render("Seu inventário está vazio.", True, text_color)
+                empty_rect = empty_text.get_rect(center=(scaled_x + scaled_width // 2, scaled_y + scaled_height // 2))
+                self.screen.blit(empty_text, empty_rect)
                 
-                # Cria um fundo para o item atual
-                item_bg = pygame.Surface((list_width, item_height))
-                item_bg.fill((60, 60, 80))
-                item_bg.set_alpha(150)
-                self.screen.blit(item_bg, (list_x, current_y))
+                # Instruções para fechar
+                close_text = small_font.render("Pressione ESC ou I para fechar o inventário", True, description_color)
+                close_rect = close_text.get_rect(midbottom=(scaled_x + scaled_width // 2, scaled_y + scaled_height - 15))
+                self.screen.blit(close_text, close_rect)
+                return
+            
+            # Calcula itens únicos e suas quantidades
+            item_counts = {}
+            for item_id in self.player.inventory:
+                item_counts[item_id] = item_counts.get(item_id, 0) + 1
+            
+            # Define a área de listagem de itens
+            list_x = scaled_x + 30
+            list_y = scaled_y + 70
+            list_width = scaled_width - 60
+            list_height = scaled_height - 100
+            
+            # Define o tamanho de cada item na lista
+            item_height = 60
+            item_spacing = 10
+            max_visible_items = (list_height) // (item_height + item_spacing)
+            
+            # Renderiza cada item no inventário
+            current_y = list_y
+            item_index = 0
+            
+            for item_id, count in item_counts.items():
+                if item_index >= max_visible_items:
+                    break
+                    
+                item_num_id = item_id.replace("item_", "")
                 
-                # Desenha a borda do item
-                pygame.draw.rect(self.screen, (100, 100, 150), 
-                                (list_x, current_y, list_width, item_height), 1)
-                
-                # Desenha o ícone do item (se disponível)
-                icon_size = 48
-                icon_x = list_x + 10
-                icon_y = current_y + (item_height - icon_size) // 2
-                
-                if item_num_id in self.map.images:
-                    # Usa a imagem existente
-                    item_image = self.map.images[item_num_id]
-                    icon_rect = pygame.Rect(icon_x, icon_y, icon_size, icon_size)
-                    self.screen.blit(item_image, icon_rect)
-                else:
-                    # Cria um ícone colorido baseado no tipo do item
-                    icon_color = item_config.get("color", (255, 255, 255))
-                    pygame.draw.rect(self.screen, icon_color, 
-                                    (icon_x, icon_y, icon_size, icon_size), 0)
-                    pygame.draw.rect(self.screen, (0, 0, 0), 
-                                    (icon_x, icon_y, icon_size, icon_size), 1)
-                
-                # Desenha o nome do item
-                name_text = font.render(f"{item_name} (x{count})", True, text_color)
-                self.screen.blit(name_text, (list_x + icon_size + 25, current_y + 10))
-                
-                # Desenha a descrição do item
-                desc_text = small_font.render(item_description, True, (200, 200, 200))
-                self.screen.blit(desc_text, (list_x + icon_size + 25, current_y + 35))
-                
-                # Atualiza a posição Y para o próximo item
-                current_y += item_height + item_spacing
-                item_index += 1
-        
-        # Instruções para fechar
-        close_text = small_font.render("Pressione ESC ou I para fechar o inventário", True, (180, 180, 180))
-        close_rect = close_text.get_rect(midbottom=(window_x + window_width // 2, window_y + window_height - 15))
-        self.screen.blit(close_text, close_rect)
+                if item_num_id in self.map.item_config.get("tile_types", {}):
+                    item_config = self.map.item_config["tile_types"][item_num_id]
+                    item_name = item_config.get("name", "Item desconhecido")
+                    item_description = item_config.get("description", "Sem descrição disponível")
+                    
+                    # Cria um fundo para o item atual com transparência
+                    item_bg = pygame.Surface((list_width, item_height), pygame.SRCALPHA)
+                    pygame.draw.rect(item_bg, (40, 40, 60, 150), (0, 0, list_width, item_height), 0, 10)
+                    self.screen.blit(item_bg, (list_x, current_y))
+                    
+                    # Desenha o ícone do item
+                    icon_size = 48
+                    icon_x = list_x + 10
+                    icon_y = current_y + (item_height - icon_size) // 2
+                    
+                    if item_num_id in self.map.images:
+                        item_image = self.map.images[item_num_id]
+                        icon_rect = pygame.Rect(icon_x, icon_y, icon_size, icon_size)
+                        self.screen.blit(item_image, icon_rect)
+                    else:
+                        icon_color = item_config.get("color", (255, 255, 255))
+                        pygame.draw.rect(self.screen, icon_color, 
+                                        (icon_x, icon_y, icon_size, icon_size), 0)
+                    
+                    # Desenha o nome do item
+                    name_text = font.render(f"{item_name} (x{count})", True, text_color)
+                    self.screen.blit(name_text, (list_x + icon_size + 25, current_y + 10))
+                    
+                    # Desenha a descrição do item
+                    desc_text = small_font.render(item_description, True, description_color)
+                    self.screen.blit(desc_text, (list_x + icon_size + 25, current_y + 35))
+                    
+                    # Atualiza a posição Y para o próximo item
+                    current_y += item_height + item_spacing
+                    item_index += 1
+            
+            # Instruções para fechar
+            close_text = small_font.render("Pressione ESC ou I para fechar o inventário", True, description_color)
+            close_rect = close_text.get_rect(midbottom=(scaled_x + scaled_width // 2, scaled_y + scaled_height - 15))
+            self.screen.blit(close_text, close_rect)
     
     def render_dialog(self):
         """Renderiza a janela de diálogo com base no estado atual"""
         # Define o estilo do diálogo com base no tipo
         font = pygame.font.SysFont(None, 24)
         
-        # Diferentes estilos para diferentes tipos de diálogo
-        if self.game_state.is_shopping():
-            # Estilo para diálogo de compra (mais largo e com mais linhas)
+        # Cores padrão para todos os tipos de diálogo
+        bg_color = (20, 20, 20)  # Quase preto
+        text_color = (220, 220, 220)  # Quase branco
+        highlight_color = (255, 255, 0)  # Amarelo para seleção
+        
+        # Diferentes tamanhos para diferentes tipos de diálogo
+        if self.game_state.is_shopping() or self.game_state.is_selling():
             dialog_width = min(650, self.WIDTH - 100)
             dialog_height = 200
-            bg_color = (50, 70, 120)  # Azul escuro
-            border_color = (80, 100, 180)  # Azul médio
-            text_color = (255, 255, 255)  # Branco
-            
-            # Usa a mensagem armazenada para mostrar os itens à venda
-            message = self.dialog_message if hasattr(self, 'dialog_message') else "O que deseja comprar?"
-            item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
-        
         elif self.game_state.is_interactive_dialog():
-            # Estilo para diálogo interativo (médio, com opções)
             dialog_width = min(600, self.WIDTH - 100)
             dialog_height = 180
-            bg_color = (70, 120, 50)  # Verde escuro
-            border_color = (100, 180, 80)  # Verde médio
-            text_color = (255, 255, 255)  # Branco
-            
-            # Usa a mensagem armazenada para mostrar as opções
-            message = self.dialog_message if hasattr(self, 'dialog_message') else "Escolha uma opção:"
-            item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
-        
-        elif self.game_state.is_selling():
-            # Estilo para diálogo de venda (similar ao de compra)
-            dialog_width = min(650, self.WIDTH - 100)
-            dialog_height = 200
-            bg_color = (120, 50, 70)  # Vermelho escuro
-            border_color = (180, 80, 100)  # Vermelho médio
-            text_color = (255, 255, 255)  # Branco
-            
-            # Usa a mensagem armazenada
-            message = self.dialog_message if hasattr(self, 'dialog_message') else "O que deseja vender?"
-            item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
-        
         else:  # Diálogo normal
-            # Estilo para diálogo normal (menor e simples)
             dialog_width = min(550, self.WIDTH - 100)
             dialog_height = 150
-            bg_color = (100, 100, 200)  # Azul claro
-            border_color = (50, 50, 150)  # Azul escuro
-            text_color = (0, 0, 0)  # Preto
-            
-            # Usa a mensagem armazenada
-            message = self.dialog_message if hasattr(self, 'dialog_message') else "..."
-            item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
         
         # Verifica se a mensagem não é None antes de continuar
-        if message is None:
-            message = "..."  # Define uma mensagem padrão para evitar erros
+        message = self.dialog_message if hasattr(self, 'dialog_message') else "..."
+        item_id = self.dialog_item_id if hasattr(self, 'dialog_item_id') else None
         
-        # Posição do diálogo (centralizado na tela)
-        dialog_x = (self.WIDTH - dialog_width) // 2
-        dialog_y = (self.HEIGHT - dialog_height) // 2
+        # Inicializa o tempo de animação se não existir
+        if not hasattr(self, 'dialog_animation_start'):
+            self.dialog_animation_start = pygame.time.get_ticks()
+            self.dialog_opening = True
         
-        # Cria o fundo e a borda do diálogo
-        pygame.draw.rect(self.screen, bg_color, 
-                         (dialog_x, dialog_y, dialog_width, dialog_height), 0)
-        pygame.draw.rect(self.screen, border_color, 
-                         (dialog_x, dialog_y, dialog_width, dialog_height), 3)
+        # Calcula o progresso da animação (0 a 1)
+        current_time = pygame.time.get_ticks()
+        animation_duration = 300  # Duração da animação em milissegundos
+        progress = min(1.0, (current_time - self.dialog_animation_start) / animation_duration)
         
-        # Cria um fundo para o conteúdo do diálogo
-        dialog_bg = pygame.Surface((dialog_width - 6, dialog_height - 6))
-        dialog_bg.fill((240, 240, 255))
-        dialog_bg.set_alpha(230)
-        self.screen.blit(dialog_bg, (dialog_x + 3, dialog_y + 3))
-        
-        # Desenha a imagem do item, se disponível
-        if item_id and item_id in self.map.images:
-            item_image = self.map.images[item_id]
-            item_rect = pygame.Rect(dialog_x + 15, dialog_y + 15, 48, 48)  # Imagem um pouco maior
-            self.screen.blit(item_image, item_rect)
-            text_x = dialog_x + 75
-            text_width = dialog_width - 90
+        # Aplica a escala baseada no progresso da animação
+        if self.dialog_opening:
+            scale = 0.5 + (0.5 * progress)  # Começa em 0.5 e vai até 1.0
         else:
-            text_x = dialog_x + 15
-            text_width = dialog_width - 30
+            scale = 1.0 - (0.5 * progress)  # Começa em 1.0 e vai até 0.5
         
-        # Renderiza o texto com quebra de linha
-        words = message.split(' ')
-        lines = []
-        current_line = []
+        # Calcula as dimensões e posição do diálogo
+        scaled_width = int(dialog_width * scale)
+        scaled_height = int(dialog_height * scale)
+        scaled_x = (self.WIDTH - scaled_width) // 2
+        scaled_y = (self.HEIGHT - scaled_height) // 2
         
-        for word in words:
-            if word == '\n':
-                # Força quebra de linha
-                lines.append(' '.join(current_line))
-                current_line = []
-                continue
-                
-            test_line = ' '.join(current_line + [word])
-            test_text = font.render(test_line, True, text_color)
-            
-            if test_text.get_width() <= text_width:
-                current_line.append(word)
+        # Cria o fundo do diálogo com transparência
+        dialog_surface = pygame.Surface((scaled_width, scaled_height), pygame.SRCALPHA)
+        pygame.draw.rect(dialog_surface, (*bg_color, 230), (0, 0, scaled_width, scaled_height), 0, 15)
+        self.screen.blit(dialog_surface, (scaled_x, scaled_y))
+        
+        # Se a animação de fechamento terminou, limpa o diálogo
+        if not self.dialog_opening and progress >= 1.0:
+            self._cleanup_dialog()
+            return
+        
+        # Só renderiza o conteúdo se a animação de abertura estiver completa
+        if progress >= 1.0 and self.dialog_opening:
+            # Desenha a imagem do item, se disponível
+            if item_id and item_id in self.map.images:
+                item_image = self.map.images[item_id]
+                item_rect = pygame.Rect(scaled_x + 15, scaled_y + 15, 48, 48)
+                self.screen.blit(item_image, item_rect)
+                text_x = scaled_x + 75
+                text_width = scaled_width - 90
             else:
-                lines.append(' '.join(current_line))
-                current_line = [word]
-        
-        if current_line:
-            lines.append(' '.join(current_line))
-        
-        # Limita o número de linhas com base no tipo de diálogo
-        max_header_lines = 2 if self.game_state.is_shopping() or self.game_state.is_selling() else 5
-        header_lines = lines[:max_header_lines]
-        
-        # Desenha as linhas de texto do cabeçalho
-        for i, line in enumerate(header_lines):
-            text = font.render(line, True, text_color)
-            self.screen.blit(text, (text_x, dialog_y + 20 + i * 25))
-        
-        # Renderiza as opções com indicador de seleção para diálogos interativos ou compra/venda
-        if self.game_state.is_interactive_dialog() and hasattr(self, 'dialog_options') and self.dialog_options:
-            options_y = dialog_y + 70  # Posição vertical para começar a listar opções
+                text_x = scaled_x + 15
+                text_width = scaled_width - 30
             
-            # Certifica-se de que selected_option existe e está dentro dos limites
-            if not hasattr(self, 'selected_option'):
-                self.selected_option = 0
-            self.selected_option = min(max(0, self.selected_option), len(self.dialog_options) - 1)
+            # Renderiza o texto com quebra de linha
+            words = message.split(' ')
+            lines = []
+            current_line = []
             
-            for i, option in enumerate(self.dialog_options):
-                # Mostra apenas o texto da opção, sem formatação adicional
-                option_text = f"{i+1}. {option}"
-                
-                # Destaca a opção selecionada
-                if i == self.selected_option:
-                    # Triângulo indicador
-                    pygame.draw.polygon(self.screen, (255, 255, 0), [
-                        (text_x - 15, options_y + i * 25 + 12),
-                        (text_x - 5, options_y + i * 25 + 6),
-                        (text_x - 5, options_y + i * 25 + 18)
-                    ])
+            for word in words:
+                if word == '\n':
+                    lines.append(' '.join(current_line))
+                    current_line = []
+                    continue
                     
-                    # Texto da opção selecionada em negrito ou cor diferente
-                    text = font.render(option_text, True, (255, 255, 0))
+                test_line = ' '.join(current_line + [word])
+                test_text = font.render(test_line, True, text_color)
+                
+                if test_text.get_width() <= text_width:
+                    current_line.append(word)
                 else:
-                    text = font.render(option_text, True, text_color)
+                    lines.append(' '.join(current_line))
+                    current_line = [word]
+            
+            if current_line:
+                lines.append(' '.join(current_line))
+            
+            # Limita o número de linhas com base no tipo de diálogo
+            max_header_lines = 2 if self.game_state.is_shopping() or self.game_state.is_selling() else 5
+            header_lines = lines[:max_header_lines]
+            
+            # Desenha as linhas de texto do cabeçalho
+            for i, line in enumerate(header_lines):
+                text = font.render(line, True, text_color)
+                self.screen.blit(text, (text_x, scaled_y + 20 + i * 25))
+            
+            # Renderiza as opções
+            if self.game_state.is_interactive_dialog() and hasattr(self, 'dialog_options') and self.dialog_options:
+                options_y = scaled_y + 70
                 
-                self.screen.blit(text, (text_x, options_y + i * 25))
-        
-        # Opções de compra
-        elif self.game_state.is_shopping() and hasattr(self, 'current_shop_items') and self.current_shop_items:
-            options_y = dialog_y + 70  # Posição vertical para começar a listar itens
-            
-            # Obtém a opção selecionada para compra
-            if not hasattr(self, 'selected_option'):
-                self.selected_option = 0
-            self.selected_option = min(max(0, self.selected_option), len(self.current_shop_items) - 1)
-            
-            for i, item in enumerate(self.current_shop_items):
-                # Formata o texto do item de forma limpa
-                item_text = f"{i+1}. {item['name']} - {item['price']} moedas"
+                if not hasattr(self, 'selected_option'):
+                    self.selected_option = 0
+                self.selected_option = min(max(0, self.selected_option), len(self.dialog_options) - 1)
                 
-                if i == self.selected_option:
-                    # Triângulo indicador
-                    pygame.draw.polygon(self.screen, (255, 255, 0), [
-                        (text_x - 15, options_y + i * 25 + 12),
-                        (text_x - 5, options_y + i * 25 + 6),
-                        (text_x - 5, options_y + i * 25 + 18)
-                    ])
-                    text = font.render(item_text, True, (255, 255, 0))
-                else:
-                    text = font.render(item_text, True, text_color)
-                self.screen.blit(text, (text_x, options_y + i * 25))
-        
-        # Opções de venda
-        elif self.game_state.is_selling() and hasattr(self, 'sellable_items') and self.sellable_items:
-            options_y = dialog_y + 70  # Posição vertical para começar a listar itens
-            
-            # Obtém a opção selecionada para venda
-            if not hasattr(self, 'selected_option'):
-                self.selected_option = 0
-            
-            # Filtra itens válidos (não None)
-            valid_items = [item for item in self.sellable_items if item is not None]
-            
-            if valid_items:
-                self.selected_option = min(max(0, self.selected_option), len(valid_items) - 1)
-                
-                for i, item in enumerate(valid_items):
-                    # Formata o texto do item de forma limpa
-                    item_text = f"{i+1}. {item['name']} (x{item['count']}) - {item['price']} moedas cada"
+                for i, option in enumerate(self.dialog_options):
+                    option_text = f"{i+1}. {option}"
                     
                     if i == self.selected_option:
                         # Triângulo indicador
-                        pygame.draw.polygon(self.screen, (255, 255, 0), [
+                        pygame.draw.polygon(self.screen, highlight_color, [
                             (text_x - 15, options_y + i * 25 + 12),
                             (text_x - 5, options_y + i * 25 + 6),
                             (text_x - 5, options_y + i * 25 + 18)
                         ])
-                        text = font.render(item_text, True, (255, 255, 0))
+                        text = font.render(option_text, True, highlight_color)
+                    else:
+                        text = font.render(option_text, True, text_color)
+                    
+                    self.screen.blit(text, (text_x, options_y + i * 25))
+            
+            # Opções de compra
+            elif self.game_state.is_shopping() and hasattr(self, 'current_shop_items') and self.current_shop_items:
+                options_y = scaled_y + 70
+                
+                if not hasattr(self, 'selected_option'):
+                    self.selected_option = 0
+                self.selected_option = min(max(0, self.selected_option), len(self.current_shop_items) - 1)
+                
+                for i, item in enumerate(self.current_shop_items):
+                    item_text = f"{i+1}. {item['name']} - {item['price']} moedas"
+                    
+                    if i == self.selected_option:
+                        pygame.draw.polygon(self.screen, highlight_color, [
+                            (text_x - 15, options_y + i * 25 + 12),
+                            (text_x - 5, options_y + i * 25 + 6),
+                            (text_x - 5, options_y + i * 25 + 18)
+                        ])
+                        text = font.render(item_text, True, highlight_color)
                     else:
                         text = font.render(item_text, True, text_color)
                     self.screen.blit(text, (text_x, options_y + i * 25))
-        
-        # Adiciona uma instrução no final do diálogo para informar como interagir
-        if self.game_state.is_dialog():
-            hint_text = font.render("Pressione qualquer tecla para continuar...", True, (100, 100, 100))
-            hint_rect = hint_text.get_rect(bottomright=(dialog_x + dialog_width - 15, dialog_y + dialog_height - 10))
-            self.screen.blit(hint_text, hint_rect)
-        elif self.game_state.is_interactive_dialog():
-            hint_text = font.render("Use ↑↓ para escolher ou pressione o número da opção", True, (100, 100, 100))
-            hint_rect = hint_text.get_rect(bottomright=(dialog_x + dialog_width - 15, dialog_y + dialog_height - 10))
-            self.screen.blit(hint_text, hint_rect)
-        elif self.game_state.is_shopping():
-            hint_text = font.render("Use ↑↓ para escolher ou pressione o número do item", True, (100, 100, 100))
-            hint_rect = hint_text.get_rect(bottomright=(dialog_x + dialog_width - 15, dialog_y + dialog_height - 10))
-            self.screen.blit(hint_text, hint_rect)
-        elif self.game_state.is_selling():
-            hint_text = font.render("Use ↑↓ para escolher ou pressione o número do item", True, (100, 100, 100))
-            hint_rect = hint_text.get_rect(bottomright=(dialog_x + dialog_width - 15, dialog_y + dialog_height - 10))
+            
+            # Opções de venda
+            elif self.game_state.is_selling() and hasattr(self, 'sellable_items') and self.sellable_items:
+                options_y = scaled_y + 70
+                
+                if not hasattr(self, 'selected_option'):
+                    self.selected_option = 0
+                
+                valid_items = [item for item in self.sellable_items if item is not None]
+                
+                if valid_items:
+                    self.selected_option = min(max(0, self.selected_option), len(valid_items) - 1)
+                    
+                    for i, item in enumerate(valid_items):
+                        item_text = f"{i+1}. {item['name']} (x{item['count']}) - {item['price']} moedas cada"
+                        
+                        if i == self.selected_option:
+                            pygame.draw.polygon(self.screen, highlight_color, [
+                                (text_x - 15, options_y + i * 25 + 12),
+                                (text_x - 5, options_y + i * 25 + 6),
+                                (text_x - 5, options_y + i * 25 + 18)
+                            ])
+                            text = font.render(item_text, True, highlight_color)
+                        else:
+                            text = font.render(item_text, True, text_color)
+                        self.screen.blit(text, (text_x, options_y + i * 25))
+            
+            # Adiciona uma instrução no final do diálogo
+            hint_color = (150, 150, 150)  # Cinza claro para as instruções
+            if self.game_state.is_dialog():
+                hint_text = font.render("Pressione qualquer tecla para continuar...", True, hint_color)
+            elif self.game_state.is_interactive_dialog():
+                hint_text = font.render("Use ↑↓ para escolher ou pressione o número da opção", True, hint_color)
+            elif self.game_state.is_shopping() or self.game_state.is_selling():
+                hint_text = font.render("Use ↑↓ para escolher ou pressione o número do item", True, hint_color)
+            
+            hint_rect = hint_text.get_rect(bottomright=(scaled_x + scaled_width - 15, scaled_y + scaled_height - 10))
             self.screen.blit(hint_text, hint_rect)
     
     def show_inventory(self):
@@ -990,8 +971,40 @@ class Game:
         # Salva o estado anterior para poder voltar depois
         self.previous_game_state = self.game_state.current_state
         
+        # Inicia a animação de abertura
+        self.inventory_animation_start = pygame.time.get_ticks()
+        self.inventory_opening = True
+        
         # Muda para o estado de inventário
         self.game_state.change_state(GameState.INVENTORY)
+    
+    def close_inventory(self):
+        """Fecha o inventário com animação"""
+        # Se já está fechando, não faz nada
+        if hasattr(self, 'inventory_opening') and not self.inventory_opening:
+            return
+        
+        # Inicia a animação de fechamento
+        self.inventory_animation_start = pygame.time.get_ticks()
+        self.inventory_opening = False
+        
+        # O resto da limpeza será feito quando a animação terminar no render_inventory
+    
+    def _cleanup_inventory(self):
+        """Limpa o estado do inventário após a animação de fechamento"""
+        print("Fechando inventário...")
+        
+        # Limpa as variáveis de animação
+        if hasattr(self, 'inventory_animation_start'):
+            delattr(self, 'inventory_animation_start')
+        if hasattr(self, 'inventory_opening'):
+            delattr(self, 'inventory_opening')
+        
+        # Volta ao estado anterior
+        if hasattr(self, 'previous_game_state') and self.previous_game_state is not None:
+            previous = self.previous_game_state
+            self.previous_game_state = None
+            self.game_state.change_state(previous)
     
     def process_object_interaction(self, obj):
         """Processa a interação com um objeto"""
