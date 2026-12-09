@@ -32,7 +32,32 @@
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
   ],
-  "portals": [],
+  "portals": [
+    {
+      "x": 16,
+      "y": 1,
+      "type": "door",
+      "target_map": "map1",
+      "target_x": 16,
+      "target_y": 22
+    },
+    {
+      "x": 31,
+      "y": 12,
+      "type": "door",
+      "target_map": "map4",
+      "target_x": 1,
+      "target_y": 12
+    },
+    {
+      "x": 1,
+      "y": 12,
+      "type": "door",
+      "target_map": "map2",
+      "target_x": 30,
+      "target_y": 12
+    }
+  ],
   "objects": [
     {
       "id": 30,
@@ -72,9 +97,9 @@
     }
   ],
   "edge_transitions": {
-    "left": null,
-    "right": {"target_map": "map6", "player_x": 1, "player_y": "same"},
+    "left": {"target_map": "map2", "player_x": 30, "player_y": "same"},
+    "right": {"target_map": "map4", "player_x": 1, "player_y": "same"},
     "top": {"target_map": "map1", "player_x": "same", "player_y": 22},
-    "bottom": {"target_map": "map9", "player_x": "same", "player_y": 1}
+    "bottom": null
   }
 } 

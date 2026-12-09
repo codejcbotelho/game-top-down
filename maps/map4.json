@@ -35,37 +35,62 @@
   ],
   "portals": [
     {
-      "x": 0,
+      "x": 1,
       "y": 12,
       "type": "door",
       "target_map": "map3",
       "target_x": 30,
       "target_y": 12
+    },
+    {
+      "x": 31,
+      "y": 12,
+      "type": "door",
+      "target_map": "map1",
+      "target_x": 1,
+      "target_y": 12
+    },
+    {
+      "x": 16,
+      "y": 23,
+      "type": "door",
+      "target_map": "map2",
+      "target_x": 16,
+      "target_y": 1
     }
   ],
   "objects": [
     {
-      "id": 30,
-      "x": 9,
+      "id": 35,
+      "x": 15,
       "y": 12,
       "details": {
-        "dialog": "Este lago é mágico. Dizem que a poção no centro tem poderes especiais. Você está no extremo nordeste do mundo (3,0)."
-      }
-    },
-    {
-      "id": 12,
-      "x": 3,
-      "y": 3,
-      "details": {
-        "message": "A água deste lago restaura energia quando você nada nela. Continue explorando para o sul."
+        "dialog": "Bem-vindo ao Lago! Cuidado com as criaturas aquáticas que habitam estas águas."
       }
     }
   ],
-  "enemies": [],
+  "enemies": [
+    {
+      "id": 26,
+      "x": 10,
+      "y": 10,
+      "details": {
+        "patrol_radius": 4
+      }
+    },
+    {
+      "id": 27,
+      "x": 20,
+      "y": 10,
+      "details": {
+        "detection_radius": 6
+      }
+    }
+  ],
   "edge_transitions": {
     "left": {"target_map": "map3", "player_x": 30, "player_y": "same"},
-    "right": null,
+    "right": {"target_map": "map1", "player_x": 1, "player_y": "same"},
     "top": null,
-    "bottom": {"target_map": "map8", "player_x": "same", "player_y": 1}
+    "bottom": {"target_map": "map2", "player_x": "same", "player_y": 1}
   }
 } 

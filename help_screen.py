@@ -9,9 +9,9 @@ class HelpScreen:
         self.screen_height = screen_height
         
         # Fontes para textos
-        self.title_font = pygame.font.SysFont(None, 64)
-        self.subtitle_font = pygame.font.SysFont(None, 36)
-        self.font = pygame.font.SysFont(None, 28)
+        self.title_font = pygame.font.SysFont(None, 48)
+        self.subtitle_font = pygame.font.SysFont(None, 32)
+        self.font = pygame.font.SysFont(None, 24)
         
         # Cores
         self.text_color = (255, 255, 255)
@@ -21,41 +21,30 @@ class HelpScreen:
         # Seções de ajuda
         self.help_sections = [
             {
-                "title": "Controles",
+                "title": "Controles Básicos",
                 "content": [
-                    "WASD ou SETAS: Mover o personagem",
-                    "E: Interagir com objetos e NPCs",
-                    "ESPAÇO: Atacar",
-                    "SHIFT: Correr",
-                    "ESC: Pausar / Voltar"
+                    "WASD/SETAS: Movimento",
+                    "E: Interagir",
+                    "I: Inventário",
+                    "ESC: Pausar/Voltar"
                 ]
             },
             {
-                "title": "Itens",
+                "title": "Itens e Comércio",
                 "content": [
-                    "Poções Vermelhas: Restauram vida",
-                    "Poções Azuis: Restauram mana",
-                    "Chaves: Abrem portas específicas",
-                    "Moedas: Usadas para comprar itens",
-                    "Pergaminhos: Contêm magias para usar em batalha"
+                    "Moedas: Para comprar itens",
+                    "Poções: Restauram vida/mana",
+                    "1-9: Selecionar itens/opções",
+                    "ESC: Fechar menus"
                 ]
             },
             {
-                "title": "Inimigos",
+                "title": "Dicas",
                 "content": [
-                    "Slimes: Lentos mas resistentes",
-                    "Morcegos: Rápidos e difíceis de acertar",
-                    "Esqueletos: Equilibrados e perigosos em grupos"
-                ]
-            },
-            {
-                "title": "Mundo",
-                "content": [
-                    "O mapa é dividido em regiões conectadas",
-                    "Use portas ou bordas para mudar de área",
-                    "Converse com NPCs para obter dicas",
-                    "Compre itens com comerciantes",
-                    "Explore para encontrar tesouros escondidos"
+                    "Fale com NPCs para informações",
+                    "Explore para achar tesouros",
+                    "Compre/venda itens com mercadores",
+                    "Use portas para mudar de área"
                 ]
             }
         ]
@@ -75,11 +64,13 @@ class HelpScreen:
         
         # Título principal
         title_text = self.title_font.render("COMO JOGAR", True, self.text_color)
-        title_rect = title_text.get_rect(center=(self.screen_width // 2, 80))
+        title_rect = title_text.get_rect(center=(self.screen_width // 2, 60))
         screen.blit(title_text, title_rect)
         
         # Desenha as seções de ajuda
-        y_offset = 150
+        y_offset = 120
+        section_spacing = 15
+        
         for section in self.help_sections:
             # Título da seção
             section_title = self.subtitle_font.render(section["title"], True, self.subtitle_color)
@@ -87,16 +78,16 @@ class HelpScreen:
             screen.blit(section_title, section_rect)
             
             # Conteúdo da seção
-            y_offset += 40
+            y_offset += 35
             for line in section["content"]:
                 content_text = self.font.render(line, True, self.text_color)
                 content_rect = content_text.get_rect(topleft=(self.screen_width // 5, y_offset))
                 screen.blit(content_text, content_rect)
-                y_offset += 30
+                y_offset += 25
             
-            y_offset += 20
+            y_offset += section_spacing
         
         # Instruções para voltar
         instructions_text = self.font.render("Pressione ESC ou ENTER para voltar ao menu", True, (200, 200, 200))
-        instructions_rect = instructions_text.get_rect(center=(self.screen_width // 2, self.screen_height - 50))
+        instructions_rect = instructions_text.get_rect(center=(self.screen_width // 2, self.screen_height - 40))
         screen.blit(instructions_text, instructions_rect) 
