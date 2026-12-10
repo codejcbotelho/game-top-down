@@ -1,0 +1,12 @@
+{
+  "inherits": [
+    {
+      "path": "../../skills/skills.json",
+      "include_only": [
+        "game-dev-multiplatform",
+        "qa-engineer",
+        "skills-sync"
+      ]
+    }
+  ]
+}
